@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simple List Keeper</title>
+<style>
+  :root {
+    --bg: #f7f7f8;
+    --card: #ffffff;
+    --border: #e3e3e6;
+    --text: #1f2023;
+    --muted: #6b6f76;
+    --accent: #3b5bfd;
+    --accent-dark: #2a44d6;
+    --warn-bg: #fff4e5;
+    --warn-border: #f0c178;
+    --warn-text: #8a5a00;
+    --dup-bg: #ffecec;
+    --dup-border: #f3a0a0;
+    --dup-text: #9b1c1c;
+    --ok: #1a8a4a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    padding: 32px 16px 64px;
+  }
+  .wrap { width: 100%; max-width: 880px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  p.sub { margin: 0 0 20px; color: var(--muted); font-size: 14px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .input-row { display: flex; gap: 8px; }
+  input[type="text"] {
+    flex: 1;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 15px;
+    outline: none;
+  }
+  input[type="text"]:focus { border-color: var(--accent); }
+  button {
+    cursor: pointer;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 16px;
+    font-size: 14px;
+    font-weight: 600;
+    background: var(--accent);
+    color: white;
+  }
+  button:hover { background: var(--accent-dark); }
+  button:disabled { opacity: 0.5; cursor: default; }
+  button.secondary {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+    font-weight: 500;
+  }
+  button.secondary:hover { background: var(--bg); }
+
+  .notice {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 14px;
+    display: none;
+  }
+  .notice.show { display: block; }
+  .notice.dup { background: var(--dup-bg); border: 1px solid var(--dup-border); color: var(--dup-text); }
+  .notice.similar { background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn-text); }
+  .notice.info { background: #eef0ff; border: 1px solid #d7dcff; color: var(--accent-dark); }
+  .notice.error { background: var(--dup-bg); border: 1px solid var(--dup-border); color: var(--dup-text); }
+
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    background: #eef0ff;
+    border: 1px solid #d7dcff;
+    padding: 6px 8px 6px 12px;
+    border-radius: 999px;
+    font-size: 14px;
+  }
+  .badge.flash { animation: flash 1.2s ease; }
+  @keyframes flash {
+    0% { background: #fff6cc; border-color: #f0c178; }
+    100% { background: #eef0ff; border-color: #d7dcff; }
+  }
+  .item-text { font-size: 14px; word-break: break-word; white-space: normal; }
+  .badge-remove {
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 15px;
+    line-height: 1;
+    padding: 2px 4px;
+    border-radius: 999px;
+  }
+  .badge-remove:hover { color: var(--dup-text); background: rgba(0,0,0,0.05); }
+
+  .empty { color: var(--muted); font-size: 14px; padding: 8px 4px; }
+  .count-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .count { font-size: 13px; color: var(--muted); }
+  .status { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .status .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .status.ok .dot { background: var(--ok); }
+  .status.err .dot { background: var(--dup-text); }
+
+  .export-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  textarea#exportArea {
+    width: 100%;
+    min-height: 120px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    resize: vertical;
+    display: none;
+    background: var(--bg);
+  }
+  textarea#exportArea.show { display: block; }
+  .copy-status { font-size: 13px; color: var(--accent); margin-left: 4px; display: none; }
+  .copy-status.show { display: inline; }
+  .footer-note { font-size: 12px; color: var(--muted); margin-top: 10px; line-height: 1.5; }
+  code { background: var(--bg); padding: 1px 5px; border-radius: 4px; }
+
+  .connect-box {
+    border: 1px dashed var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    text-align: center;
+  }
+  .connect-box p { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+  .filename-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Simple List Keeper</h1>
+  <p class="sub">Type something and press Enter. Duplicates and close matches are flagged instead of added.</p>
+
+  <div class="card" id="connectCard">
+    <div class="connect-box" id="connectBox">
+      <p>Connect a file on your computer. Every add/remove is written straight to it&nbsp;&mdash; no manual
+        save or load, and no server to run.</p>
+      <div class="export-row" style="justify-content:center;">
+        <button id="createFileBtn">Create new data file</button>
+        <button class="secondary" id="openFileBtn">Open existing data file</button>
+      </div>
+      <div class="footer-note" id="unsupportedNote" style="display:none;">
+        This feature (the File System Access API) needs a Chromium browser &mdash; Chrome, Edge, or Brave on
+        desktop. It is not available in Firefox or Safari. Use the server-based or manual-export version
+        there instead.
+      </div>
+    </div>
+  </div>
+
+  <div id="appArea" style="display:none;">
+    <div class="card">
+      <div class="input-row">
+        <input type="text" id="itemInput" placeholder="Type text and press Enter...">
+        <button id="addBtn">Add</button>
+      </div>
+      <div id="notice" class="notice"></div>
+    </div>
+
+    <div class="card">
+      <div class="count-row">
+        <div class="count" id="count">0 items</div>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span class="filename-pill" id="filenamePill">no file</span>
+          <div class="status" id="status"><span class="dot"></span><span id="statusText">Idle</span></div>
+          <button class="secondary" id="disconnectBtn" style="padding:4px 10px; font-size:12px;">Switch file</button>
+        </div>
+      </div>
+      <div class="badges" id="list"></div>
+      <div class="empty" id="emptyMsg" style="display:none;">Nothing added yet.</div>
+    </div>
+
+    <div class="card">
+      <div class="export-row">
+        <button class="secondary" id="exportBtn">Show as plain text</button>
+        <button class="secondary" id="copyBtn">Copy to clipboard</button>
+        <button class="secondary" id="clearBtn">Clear all</button>
+        <span class="copy-status" id="copyStatus">Copied!</span>
+      </div>
+      <textarea id="exportArea" readonly></textarea>
+      <div class="footer-note">
+        Saved straight to the file you connected above, as JSON. Your browser may ask you to re-approve
+        access to it the first time you reopen this page in a new tab or after restarting the browser &mdash;
+        that is the browser's own security check, not a sign anything went wrong.
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var items = [];
+  var fileHandle = null;
+  var saving = false;
+  var saveQueue = null;
+  var supported = 'showSaveFilePicker' in window && 'showOpenFilePicker' in window;
+
+  var connectCard = document.getElementById('connectCard');
+  var connectBox = document.getElementById('connectBox');
+  var createFileBtn = document.getElementById('createFileBtn');
+  var openFileBtn = document.getElementById('openFileBtn');
+  var unsupportedNote = document.getElementById('unsupportedNote');
+  var appArea = document.getElementById('appArea');
+
+  var inputEl = document.getElementById('itemInput');
+  var addBtn = document.getElementById('addBtn');
+  var noticeEl = document.getElementById('notice');
+  var listEl = document.getElementById('list');
+  var countEl = document.getElementById('count');
+  var emptyMsgEl = document.getElementById('emptyMsg');
+  var exportBtn = document.getElementById('exportBtn');
+  var copyBtn = document.getElementById('copyBtn');
+  var clearBtn = document.getElementById('clearBtn');
+  var exportArea = document.getElementById('exportArea');
+  var copyStatus = document.getElementById('copyStatus');
+  var statusEl = document.getElementById('status');
+  var statusTextEl = document.getElementById('statusText');
+  var filenamePill = document.getElementById('filenamePill');
+  var disconnectBtn = document.getElementById('disconnectBtn');
+
+  if (!supported) {
+    createFileBtn.disabled = true;
+    openFileBtn.disabled = true;
+    unsupportedNote.style.display = 'block';
+  }
+
+  // ---- tiny IndexedDB helper to remember the chosen file handle between visits ----
+  function idbOpen() {
+    return new Promise(function (resolve, reject) {
+      var req = indexedDB.open('simple-list-keeper-fs', 1);
+      req.onupgradeneeded = function () {
+        req.result.createObjectStore('handles');
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+  }
+  function idbSet(key, value) {
+    return idbOpen().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction('handles', 'readwrite');
+        tx.objectStore('handles').put(value, key);
+        tx.oncomplete = function () { resolve(); };
+        tx.onerror = function () { reject(tx.error); };
+      });
+    });
+  }
+  function idbGet(key) {
+    return idbOpen().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction('handles', 'readonly');
+        var req = tx.objectStore('handles').get(key);
+        req.onsuccess = function () { resolve(req.result || null); };
+        req.onerror = function () { reject(req.error); };
+      });
+    });
+  }
+  function idbDel(key) {
+    return idbOpen().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction('handles', 'readwrite');
+        tx.objectStore('handles').delete(key);
+        tx.oncomplete = function () { resolve(); };
+        tx.onerror = function () { reject(tx.error); };
+      });
+    });
+  }
+
+  // ---- duplicate / similarity detection ----
+  function normalize(s) { return s.trim().toLowerCase().replace(/\s+/g, ' '); }
+  function levenshtein(a, b) {
+    var m = a.length, n = b.length;
+    if (m === 0) return n;
+    if (n === 0) return m;
+    var prev = new Array(n + 1);
+    var curr = new Array(n + 1);
+    for (var j = 0; j <= n; j++) prev[j] = j;
+    for (var i = 1; i <= m; i++) {
+      curr[0] = i;
+      for (var k = 1; k <= n; k++) {
+        var cost = a.charAt(i - 1) === b.charAt(k - 1) ? 0 : 1;
+        curr[k] = Math.min(prev[k] + 1, curr[k - 1] + 1, prev[k - 1] + cost);
+      }
+      var tmp = prev; prev = curr; curr = tmp;
+    }
+    return prev[n];
+  }
+  function findConflict(candidate) {
+    var normCandidate = normalize(candidate);
+    if (!normCandidate) return null;
+    for (var i = 0; i < items.length; i++) {
+      var existing = items[i];
+      var normExisting = normalize(existing);
+      if (normExisting === normCandidate) return { type: 'dup', match: existing, index: i };
+      var maxLen = Math.max(normExisting.length, normCandidate.length);
+      var threshold = maxLen <= 4 ? 1 : Math.max(1, Math.floor(maxLen * 0.25));
+      var dist = levenshtein(normExisting, normCandidate);
+      if (dist > 0 && dist <= threshold) return { type: 'similar', match: existing, index: i };
+    }
+    return null;
+  }
+
+  function showNotice(type, message) {
+    noticeEl.className = 'notice show ' + type;
+    noticeEl.textContent = message;
+  }
+  function hideNotice() {
+    noticeEl.className = 'notice';
+    noticeEl.textContent = '';
+  }
+  function setStatus(kind, text) {
+    statusEl.className = 'status ' + kind;
+    statusTextEl.textContent = text;
+  }
+
+  function render() {
+    listEl.innerHTML = '';
+    emptyMsgEl.style.display = items.length === 0 ? 'block' : 'none';
+    countEl.textContent = items.length + (items.length === 1 ? ' item' : ' items');
+    items.forEach(function (text, idx) {
+      var badge = document.createElement('div');
+      badge.className = 'badge';
+      badge.dataset.index = idx;
+      var span = document.createElement('span');
+      span.className = 'item-text';
+      span.textContent = text;
+      var delBtn = document.createElement('button');
+      delBtn.className = 'badge-remove';
+      delBtn.textContent = '×';
+      delBtn.title = 'Remove';
+      delBtn.addEventListener('click', function () {
+        items.splice(idx, 1);
+        persist();
+        render();
+      });
+      badge.appendChild(span);
+      badge.appendChild(delBtn);
+      listEl.appendChild(badge);
+    });
+    if (exportArea.classList.contains('show')) updateExportArea();
+  }
+
+  function flashItem(index) {
+    var badge = listEl.querySelector('.badge[data-index="' + index + '"]');
+    if (badge) {
+      badge.classList.remove('flash');
+      void badge.offsetWidth;
+      badge.classList.add('flash');
+      badge.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+  }
+
+  // ---- file read/write via the File System Access API ----
+  function persist() {
+    if (!fileHandle) return;
+    var snapshot = items.slice();
+    if (saving) { saveQueue = snapshot; return; }
+    saving = true;
+    setStatus('', 'Saving...');
+    writeToHandle(snapshot).then(function () {
+      setStatus('ok', 'Saved');
+      saving = false;
+      if (saveQueue) {
+        var next = saveQueue;
+        saveQueue = null;
+        items = next;
+        persist();
+      }
+    }).catch(function (err) {
+      setStatus('err', 'Could not save: ' + (err && err.message ? err.message : 'unknown error'));
+      saving = false;
+    });
+  }
+
+  function writeToHandle(snapshot) {
+    return fileHandle.createWritable().then(function (writable) {
+      var payload = JSON.stringify({ items: snapshot, savedAt: new Date().toISOString() }, null, 2);
+      return writable.write(payload).then(function () { return writable.close(); });
+    });
+  }
+
+  function readFromHandle() {
+    return fileHandle.getFile().then(function (file) {
+      return file.text();
+    }).then(function (text) {
+      if (!text || !text.trim()) return [];
+      try {
+        var parsed = JSON.parse(text);
+        if (Array.isArray(parsed)) return parsed;
+        if (parsed && Array.isArray(parsed.items)) return parsed.items;
+      } catch (e) {
+        return text.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+      }
+      return [];
+    }).then(function (list) {
+      return list.filter(function (s) { return typeof s === 'string' && s.trim(); });
+    });
+  }
+
+  function activateWithHandle(handle, isNew) {
+    fileHandle = handle;
+    connectCard.style.display = 'none';
+    appArea.style.display = 'block';
+    filenamePill.textContent = handle.name || 'data file';
+    idbSet('fileHandle', handle);
+
+    if (isNew) {
+      items = [];
+      render();
+      persist();
+      inputEl.focus();
+      return;
+    }
+
+    setStatus('', 'Reading file...');
+    readFromHandle().then(function (list) {
+      items = list;
+      render();
+      setStatus('ok', 'Loaded ' + items.length + ' item(s)');
+      inputEl.focus();
+    }).catch(function (err) {
+      setStatus('err', 'Could not read file: ' + (err && err.message ? err.message : 'unknown error'));
+    });
+  }
+
+  createFileBtn.addEventListener('click', function () {
+    window.showSaveFilePicker({
+      suggestedName: 'simple-list-keeper-data.json',
+      types: [{ description: 'JSON file', accept: { 'application/json': ['.json'] } }]
+    }).then(function (handle) {
+      activateWithHandle(handle, true);
+    }).catch(function () { /* user cancelled */ });
+  });
+
+  openFileBtn.addEventListener('click', function () {
+    window.showOpenFilePicker({
+      types: [{ description: 'JSON file', accept: { 'application/json': ['.json'] } }],
+      multiple: false
+    }).then(function (handles) {
+      return handles[0].requestPermission({ mode: 'readwrite' }).then(function (perm) {
+        if (perm !== 'granted') throw new Error('Permission not granted');
+        activateWithHandle(handles[0], false);
+      });
+    }).catch(function (err) {
+      if (err && err.name !== 'AbortError') {
+        showNotice('error', 'Could not open that file: ' + err.message);
+      }
+    });
+  });
+
+  disconnectBtn.addEventListener('click', function () {
+    fileHandle = null;
+    items = [];
+    idbDel('fileHandle');
+    appArea.style.display = 'none';
+    connectCard.style.display = 'block';
+    hideNotice();
+  });
+
+  function addItem() {
+    var trimmed = inputEl.value.trim();
+    if (!trimmed) { hideNotice(); return; }
+    var conflict = findConflict(trimmed);
+    if (conflict) {
+      if (conflict.type === 'dup') {
+        showNotice('dup', 'Already in the list: "' + conflict.match + '"');
+      } else {
+        showNotice('similar', 'Similar to an existing item: "' + conflict.match + '" - not added.');
+      }
+      flashItem(conflict.index);
+      return;
+    }
+    hideNotice();
+    items.push(trimmed);
+    inputEl.value = '';
+    render();
+    flashItem(items.length - 1);
+    persist();
+  }
+
+  function updateExportArea() { exportArea.value = items.join('\n'); }
+
+  inputEl.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); addItem(); }
+    else if (noticeEl.classList.contains('show')) hideNotice();
+  });
+  addBtn.addEventListener('click', addItem);
+
+  exportBtn.addEventListener('click', function () {
+    exportArea.classList.toggle('show');
+    if (exportArea.classList.contains('show')) {
+      updateExportArea();
+      exportArea.focus();
+      exportArea.select();
+    }
+  });
+
+  copyBtn.addEventListener('click', function () {
+    var text = items.join('\n');
+    updateExportArea();
+    exportArea.classList.add('show');
+    function flashCopied() {
+      copyStatus.classList.add('show');
+      setTimeout(function () { copyStatus.classList.remove('show'); }, 1500);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(flashCopied, function () {
+        exportArea.focus();
+        exportArea.select();
+      });
+    } else {
+      exportArea.focus();
+      exportArea.select();
+      try { document.execCommand('copy'); flashCopied(); } catch (e) {}
+    }
+  });
+
+  var clearArmed = false;
+  clearBtn.addEventListener('click', function () {
+    if (items.length === 0) return;
+    if (clearArmed) {
+      clearArmed = false;
+      clearBtn.textContent = 'Clear all';
+      items = [];
+      render();
+      hideNotice();
+      persist();
+    } else {
+      clearArmed = true;
+      clearBtn.textContent = 'Click again to confirm';
+      setTimeout(function () { clearArmed = false; clearBtn.textContent = 'Clear all'; }, 2500);
+    }
+  });
+
+  // ---- try to reconnect to a previously chosen file ----
+  if (supported) {
+    idbGet('fileHandle').then(function (handle) {
+      if (!handle) return;
+      return handle.queryPermission({ mode: 'readwrite' }).then(function (perm) {
+        if (perm === 'granted') {
+          activateWithHandle(handle, false);
+        } else {
+          // Needs a user gesture to re-request; show a one-click reconnect prompt.
+          connectBox.innerHTML = '';
+          var p = document.createElement('p');
+          p.textContent = 'Reconnect to "' + (handle.name || 'your data file') + '" to continue where you left off.';
+          var btn = document.createElement('button');
+          btn.textContent = 'Reconnect';
+          btn.addEventListener('click', function () {
+            handle.requestPermission({ mode: 'readwrite' }).then(function (p2) {
+              if (p2 === 'granted') {
+                activateWithHandle(handle, false);
+              } else {
+                showReconnectFailed();
+              }
+            }).catch(showReconnectFailed);
+          });
+          var forgetBtn = document.createElement('button');
+          forgetBtn.className = 'secondary';
+          forgetBtn.textContent = 'Use a different file';
+          forgetBtn.style.marginLeft = '8px';
+          forgetBtn.addEventListener('click', function () {
+            idbDel('fileHandle');
+            location.reload();
+          });
+          connectBox.appendChild(p);
+          connectBox.appendChild(btn);
+          connectBox.appendChild(forgetBtn);
+        }
+      });
+    }).catch(function () { /* ignore, show default connect UI */ });
+  }
+
+  function showReconnectFailed() {
+    connectBox.innerHTML = '<p>Could not reconnect to the file. Pick it again below.</p>';
+  }
+})();
+</script>
+</body>
+</html>
